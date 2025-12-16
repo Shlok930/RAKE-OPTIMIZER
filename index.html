@@ -1,0 +1,1603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Rake Formation Platform</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Use Inter font -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f4f7f9;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        body.dark-mode {
+            background-color: #1a202c; /* Gray-900 */
+            color: #e2e8f0; /* Gray-200 */
+        }
+        /* Modal Backdrop */
+        .modal-backdrop {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 50;
+        }
+        /* Style for the pending orders list */
+        #pendingOrdersList {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        /* Custom styles for selection */
+        .order-item-unselected {
+            border-left-color: transparent;
+            transition: all 0.15s ease-in-out;
+        }
+        .order-item-selected {
+            border-left-color: #4f46e5; /* indigo-600 */
+        }
+        .plant-card {
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 2px solid transparent;
+        }
+        .plant-card-selected {
+            border-color: #4f46e5;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+            background-color: #eff6ff; /* blue-50 */
+        }
+        /* Card Backgrounds */
+        .card {
+            background-color: white;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        body.dark-mode .card {
+            background-color: #2d3748; /* Gray-800 */
+        }
+        body.dark-mode .text-gray-900, 
+        body.dark-mode .text-gray-800 {
+            color: #f7fafc; /* White */
+        }
+        body.dark-mode .text-gray-700,
+        body.dark-mode .text-gray-600 {
+             color: #a0aec0; /* Gray-400 */
+        }
+        body.dark-mode .bg-gray-50,
+        body.dark-mode .bg-gray-100 {
+            background-color: #4a5568 !important; /* Gray-600 */
+        }
+        body.dark-mode #materialAvailabilityContainer {
+            background-color: #4a5568 !important; /* Gray-600 */
+        }
+        body.dark-mode .order-item-unselected {
+            background-color: #4a5568 !important;
+        }
+        body.dark-mode .order-item-unselected:hover {
+            background-color: #4a5568 !important; /* Keep same color on hover in dark mode */
+        }
+        body.dark-mode .order-item-selected {
+            background-color: #3b528b !important; /* Darker Indigo for selection */
+        }
+        body.dark-mode .plant-card-selected {
+            background-color: #3b528b !important;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div id="app" class="max-w-7xl mx-auto">
+        <!-- Header -->
+        <header class="mb-8 p-4 card rounded-xl shadow-lg flex flex-col md:flex-row justify-between items-start md:items-center">
+            <div class="mb-4 md:mb-0">
+                <h1 class="text-3xl font-extrabold text-gray-900">AI Rake Formation Optimizer</h1>
+                <p class="text-gray-600 mt-1">Dynamic planning based on real-time constraints and delivery priorities.</p>
+            </div>
+
+            <!-- Operational Status Dashboard & Theme Toggle -->
+            <div class="text-right text-sm space-y-1">
+                <p id="liveTime" class="font-bold text-lg text-indigo-700">00:00:00</p>
+                <div class="flex items-center justify-end space-x-2">
+                    
+                    <!-- Theme Toggle Button -->
+                    <button id="themeToggle" onclick="toggleTheme()" class="p-2 rounded-full text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition duration-150">
+                        <!-- Sun Icon for Light Mode (hidden when dark) -->
+                        <svg id="sunIcon" class="w-6 h-6 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                        <!-- Moon Icon for Dark Mode (hidden when light) -->
+                        <svg id="moonIcon" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+                    </button>
+
+                    <!-- Connection Status -->
+                    <span id="connectionStatus" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                        🟢 Online
+                    </span>
+                    <!-- Current Location -->
+                    <span id="currentLocation" class="text-gray-600">
+                        📍 Bhopal, MP, India
+                    </span>
+                </div>
+            </div>
+        </header>
+
+        <!-- NEW: Operational Context Dashboard -->
+        <div class="mb-8 p-4 card rounded-xl shadow-lg border-t-4 border-teal-500">
+            <h2 class="text-xl font-semibold text-gray-800 mb-4">Operational Context (Primary Plant Focus)</h2>
+            <p class="text-sm text-gray-600 mb-4">Select the plant you wish to prioritize for maximum loading efficiency. The AI will apply a cost discount to assignments sourced from this plant.</p>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                
+                <div id="plant-P1" class="plant-card plant-card-selected p-4 rounded-lg shadow-sm bg-blue-50" onclick="selectPlant('P1')">
+                    <h3 class="font-bold text-lg text-indigo-700">Borako Steel Plant</h3>
+                    <p class="text-sm text-gray-600">Primary Plant (P1) - Coastal Stockyard</p>
+                    <p class="text-xs text-gray-500 mt-1">Products: HR Coil, Plate</p>
+                </div>
+                
+                <div id="plant-P2" class="plant-card p-4 rounded-lg shadow-sm bg-gray-50 hover:bg-gray-100" onclick="selectPlant('P2')">
+                    <h3 class="font-bold text-lg text-indigo-700">CMO Steel Plant</h3>
+                    <p class="text-sm text-gray-600">Secondary Plant (P2) - Inland Stockyard</p>
+                    <p class="text-xs text-gray-500 mt-1">Products: Rebar, Wire Rod</p>
+                </div>
+            </div>
+
+            <!-- New Material Availability Section -->
+            <h3 class="lg font-semibold text-gray-800 mt-6 mb-3">Surplus Material Availability (Raw Stock)</h3>
+            <p class="text-sm text-gray-500 mb-2">Click a material to filter the Pending Orders list by the plant that uses it.</p>
+            <div id="materialAvailabilityContainer" class="p-3 bg-gray-50 rounded-lg border border-gray-200 flex flex-wrap gap-2">
+                <!-- Surplus Material Cards will be rendered here by JS -->
+            </div>
+        </div>
+        <!-- END NEW: Operational Context Dashboard -->
+
+        <!-- Main Content Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- Input & Constraints Panel (Left Column) -->
+            <div class="lg:col-span-1 space-y-6">
+                
+                <!-- CUSTOMER ORDER MANAGEMENT CARD (MOVED TO TOP) -->
+                <div class="card p-6 rounded-xl shadow-lg border-t-4 border-teal-500">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-semibold text-gray-800" id="pendingOrdersTitle">Pending Orders</h2>
+                        <button onclick="openOrderModalForAdd()" class="bg-teal-500 hover:bg-teal-600 text-white text-xs font-bold py-2 px-3 rounded-lg transition duration-200 shadow-md">
+                            + Add New Order
+                        </button>
+                    </div>
+                    
+                    <p class="text-sm text-gray-500 mb-2">Click on an order row to select it for targeted optimization:</p>
+                    <div id="pendingOrdersList" class="bg-gray-50 p-1 rounded-lg text-xs space-y-1 border border-gray-200">
+                        <!-- Pending Orders will be listed here immediately by JS -->
+                    </div>
+                </div>
+                <!-- END CUSTOMER ORDER MANAGEMENT CARD -->
+
+                <!-- SYSTEM INPUTS CARD (MOVED BELOW PENDING ORDERS) -->
+                <div class="card p-6 rounded-xl shadow-lg border-t-4 border-indigo-500">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-4">System Inputs Overview</h2>
+                    <div class="space-y-3 text-sm">
+                        
+                        <!-- Input for Available Rakes -->
+                        <div class="flex justify-between items-center text-gray-700">
+                            <label for="inputRakeCount">Available Rakes:</label>
+                            <input type="number" id="inputRakeCount" value="5" min="1" class="w-20 text-right font-bold text-indigo-600 border border-gray-300 rounded-lg p-1 focus:ring-indigo-500 focus:border-indigo-500 bg-transparent">
+                        </div>
+
+                        <!-- NEW Input for Rake Maintenance Flag -->
+                        <div class="flex justify-between items-center text-gray-700">
+                            <label for="inputRakeMaintenance">Rake Maintenance Flag (%):</label>
+                            <input type="number" id="inputRakeMaintenance" value="0" min="0" max="100" class="w-20 text-right font-bold text-indigo-600 border border-gray-300 rounded-lg p-1 focus:ring-indigo-500 focus:border-indigo-500 bg-transparent">
+                        </div>
+                        
+                        <!-- NEW Input for Wagons per Rake -->
+                        <div class="flex justify-between items-center text-gray-700">
+                            <label for="inputWagonCount">Wagons per Rake (Max 59):</label>
+                            <input type="number" id="inputWagonCount" value="55" min="10" max="59" class="w-20 text-right font-bold text-indigo-600 border border-gray-300 rounded-lg p-1 focus:ring-indigo-500 focus:border-indigo-500 bg-transparent">
+                        </div>
+
+                        <!-- Input for Pending Orders -->
+                        <div class="flex justify-between items-center text-gray-700">
+                            <label for="inputOrderCount">Generated Orders:</label>
+                            <input type="number" id="inputOrderCount" value="6" min="1" class="w-20 text-right font-bold text-indigo-600 border border-gray-300 rounded-lg p-1 focus:ring-indigo-500 focus:border-indigo-500 bg-transparent">
+                        </div>
+                        
+                        <!-- Input for Material Availability Buffer -->
+                        <div class="flex justify-between items-center text-gray-700">
+                            <label for="inputMaterialBuffer">Material Availability Buffer (x):</label>
+                            <input type="number" id="inputMaterialBuffer" value="1.0" step="0.1" min="0.1" max="1.0" class="w-20 text-right font-bold text-indigo-600 border border-gray-300 rounded-lg p-1 focus:ring-indigo-500 focus:border-indigo-500 bg-transparent">
+                        </div>
+                        
+                        <!-- Input for Siding Capacity Multiplier -->
+                        <div class="flex justify-between items-center text-gray-700">
+                            <label for="inputSidingMultiplier">Siding Cap. Multiplier (x):</label>
+                            <input type="number" id="inputSidingMultiplier" value="1.0" step="0.1" min="0.1" class="w-20 text-right font-bold text-indigo-600 border border-gray-300 rounded-lg p-1 focus:ring-indigo-500 focus:border-indigo-500 bg-transparent">
+                        </div>
+                        
+                        <!-- NEW Input for Minimum Order Priority -->
+                        <div class="flex justify-between items-center text-gray-700">
+                            <label for="inputMinPriority">Minimum Order Priority:</label>
+                            <select id="inputMinPriority" class="w-20 text-right font-bold text-indigo-600 border border-gray-300 rounded-lg p-1 focus:ring-indigo-500 focus:border-indigo-500 bg-transparent">
+                                <option value="Low">Low (All)</option>
+                                <option value="Medium">Medium</option>
+                                <option value="High">High</option>
+                            </select>
+                        </div>
+
+                        <!-- NEW Input for Target Destination Filter -->
+                        <div class="flex justify-between items-center text-gray-700">
+                            <label for="inputDestinationFilter">Target Destination Filter:</label>
+                            <input type="text" id="inputDestinationFilter" value="" placeholder="e.g., Dest Region 1" class="w-40 text-right font-bold text-indigo-600 border border-gray-300 rounded-lg p-1 focus:ring-indigo-500 focus:border-indigo-500 bg-transparent">
+                        </div>
+
+                        <div class="flex justify-between items-center text-gray-700">
+                            <span>Optimization Goal:</span>
+                            <span class="font-bold text-teal-600">MINIMIZE TOTAL LOGISTICS COST</span>
+                        </div>
+                    </div>
+                </div>
+                <!-- END SYSTEM INPUTS CARD -->
+
+                <!-- Control Panel -->
+                <div class="card p-6 rounded-xl shadow-lg">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-4">Run Optimization</h2>
+                    <p class="text-sm text-gray-500 mb-4">Clicking the button runs the cost minimization engine on the selected (or all) orders.</p>
+                    
+                    <button onclick="runOptimization()" id="optimizeButton" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-lg transition duration-200 shadow-md flex items-center justify-center">
+                        <svg id="buttonIcon" class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                        Generate Optimal Rake Plan (All)
+                    </button>
+                    <div id="statusMessage" class="mt-4 text-sm font-medium text-center text-gray-500 hidden"></div>
+                </div>
+
+            </div>
+
+            <!-- Output & Results Panel (Right Column) -->
+            <div class="lg:col-span-2">
+                
+                <!-- Assigned Orders Card -->
+                <div class="card p-6 rounded-xl shadow-lg mb-6">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-4">Optimal Rake Plan (Assigned Orders)</h2>
+                    <p class="text-sm text-gray-500 mb-4">The table below shows the AI-optimized assignments, driven by **minimizing total logistics cost**.</p>
+                    
+                    <div id="resultsTableContainer" class="overflow-x-auto">
+                        <!-- Rake Plan Table will be injected here -->
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50 dark:bg-gray-700">
+                                <tr>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Seq.</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Rake ID</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Load Point (Cost Factor)</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Delivery Due</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Product / Tonnage (MT)</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Priority</th>
+                                    <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider font-extrabold text-indigo-700">Mock Total Cost (USD)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="rakePlanBody" class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                                <!-- Initial/Assigned Orders go here -->
+                                <tr>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm font-extrabold text-indigo-900">1</td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm font-medium text-gray-900">R004</td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-700">CMO Steel Plant (Inland Stockyard)</td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm font-semibold text-indigo-700">Acme Corp</td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-700">2025-10-10</td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-700">
+                                        <span class="font-medium">Rebar</span><br>
+                                        <span class="text-xs text-gray-500">3,300 MT</span>
+                                    </td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm">
+                                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                                            Low
+                                        </span>
+                                    </td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm text-right font-extrabold text-indigo-800">
+                                        $83,850
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm font-extrabold text-indigo-900">2</td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm font-medium text-gray-900">R002</td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-700">CMO Steel Plant (Inland Stockyard)</td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm font-semibold text-indigo-700">Giga Builders</td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-700">2025-10-07</td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-700">
+                                        <span class="font-medium">Rebar</span><br>
+                                        <span class="text-xs text-gray-500">2,700 MT</span>
+                                    </td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm">
+                                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">
+                                            High
+                                        </span>
+                                    </td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm text-right font-extrabold text-indigo-800">
+                                        $87,000
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm font-extrabold text-indigo-900">3</td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm font-medium text-gray-900">R003</td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-700">Metro Infrastructure</td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm font-semibold text-indigo-700">Metro Infrastructure</td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-700">2025-10-08</td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-700">
+                                        <span class="font-medium">Plate</span><br>
+                                        <span class="text-xs text-gray-500">3,000 MT</span>
+                                    </td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm">
+                                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">
+                                            Medium
+                                        </span>
+                                    </td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm text-right font-extrabold text-indigo-800">
+                                        $105,700
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm font-extrabold text-indigo-900">4</td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm font-medium text-gray-900">R001</td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-700">Borako Steel Plant (Coastal Stockyard)</td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm font-semibold text-indigo-700">Acme Corp</td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-700">2025-10-06</td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-700">
+                                        <span class="font-medium">HR Coil</span><br>
+                                        <span class="text-xs text-gray-500">3,300 MT</span>
+                                    </td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm">
+                                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">
+                                            High
+                                        </span>
+                                    </td>
+                                    <td class="px-4 py-4 whitespace-nowrap text-sm text-right font-extrabold text-indigo-800">
+                                        $107,350
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- NEW: Dedicated Unassigned Orders Card -->
+                <div class="card p-6 rounded-xl shadow-lg border-t-4 border-red-500" id="unassignedOrdersCard">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-4" id="unassignedOrdersTitle">Unassigned Orders Summary</h2>
+                    <p class="text-sm text-gray-500 mb-4">These orders failed to meet the cost-minimization criteria or physical constraints (capacity, rakes).</p>
+                    <div id="unassignedList" class="space-y-3 bg-red-50 p-4 rounded-lg border border-red-200">
+                        <!-- Unassigned orders will be injected here -->
+                    </div>
+                </div>
+
+                <!-- Unassigned Orders/Capacity Constraints Log (Optional) -->
+                <div class="mt-6 card p-6 rounded-xl shadow-lg" id="logPanel">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-2">Detailed Optimization Log</h3>
+                    <ul id="logList" class="text-sm text-gray-700 list-disc pl-5 space-y-1">
+                        <li class="text-gray-700">Optimization started with 5 available rakes (each 55 wagons).</li>
+                        <li class="text-gray-700">Active Filters: Min Priority = Low, Target Destination = NONE.</li>
+                        <li class="text-gray-700">Orders being considered by AI: 6</li>
+                        <li class="text-gray-700">Optimization Goal: Select assignment with MINIMUM TOTAL LOGISTICS COST.</li>
+                        <li class="text-green-600">SUCCESS: Rake R004 assigned Order O006. COST: $83,850. Load: 3,300 MT.</li>
+                        <li class="text-blue-500 text-xs">    - Cost Breakdown: Loading $59,400 (Stockyard Cost), Transport $48,990 (Network/Fixed), Penalty $0 (SLA/Delay), Idle $-24,540 (Negative idle cost means high utilization (minimizes empty movements)).</li>
+                        <li class="text-green-600">SUCCESS: Rake R002 assigned Order O002. COST: $87,000. Load: 2,700 MT.</li>
+                        <li class="text-blue-500 text-xs">    - Cost Breakdown: Loading $40,500 (Stockyard Cost), Transport $48,100 (Network/Fixed), Penalty $10,000 (SLA/Delay), Idle $-11,600 (Idle cost applied for unused capacity.).</li>
+                        <li class="text-green-600">SUCCESS: Rake R003 assigned Order O003. COST: $105,700. Load: 3,000 MT.</li>
+                        <li class="text-blue-500 text-xs">    - Cost Breakdown: Loading $54,000 (Stockyard Cost), Transport $56,700 (Network/Fixed), Penalty $0 (SLA/Delay), Idle $-5,000 (Idle cost applied for unused capacity.).</li>
+                        <li class="text-green-600">SUCCESS: Rake R001 assigned Order O001. COST: $107,350. Load: 3,300 MT.</li>
+                        <li class="text-blue-500 text-xs">    - Cost Breakdown: Loading $59,400 (Stockyard Cost), Transport $58,990 (Network/Fixed), Penalty $10,000 (SLA/Delay), Idle $-21,040 (Negative idle cost means high utilization (minimizes empty movements)).</li>
+                        <li class="text-gray-700">INFO: Rake R005 is available but could not be assigned a cost-effective, compatible order given capacity constraints.</li>
+                        <li class="text-gray-700">Optimization complete. 4 rakes planned.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add/Edit New Order Modal -->
+    <div id="addOrderModal" class="modal-backdrop hidden">
+        <div class="card p-8 rounded-xl shadow-2xl w-full max-w-md">
+            <h3 class="text-2xl font-bold mb-6 text-gray-800" id="orderModalTitle">Add New Customer Order</h3>
+            <form id="addOrderForm" onsubmit="handleOrderFormSubmission(event)">
+                <!-- Hidden field to track the ID of the order being edited -->
+                <input type="hidden" id="editingOrderId" name="editingOrderId" value="">
+
+                <div class="grid grid-cols-2 gap-4">
+                    <!-- Customer Details -->
+                    <div class="col-span-2">
+                        <label for="customerName" class="block text-sm font-medium text-gray-700">Customer Name</label>
+                        <input type="text" id="customerName" required class="mt-1 p-2 w-full border border-gray-300 rounded-md bg-transparent">
+                    </div>
+                    
+                    <!-- Tonnage -->
+                    <div>
+                        <label for="orderTonnage" class="block text-sm font-medium text-gray-700">Tonnage (MT)</label>
+                        <input type="number" id="orderTonnage" min="1000" required value="2500" class="mt-1 p-2 w-full border border-gray-300 rounded-md bg-transparent">
+                    </div>
+                    
+                    <!-- Destination -->
+                    <div>
+                        <label for="orderDestination" class="block text-sm font-medium text-gray-700">Destination</label>
+                        <input type="text" id="orderDestination" required class="mt-1 p-2 w-full border border-gray-300 rounded-md bg-transparent">
+                    </div>
+
+                    <!-- Required Date -->
+                    <div>
+                        <label for="requiredDate" class="block text-sm font-medium text-gray-700">Required Delivery Date</label>
+                        <input type="date" id="requiredDate" required class="mt-1 p-2 w-full border border-gray-300 rounded-md bg-transparent">
+                    </div>
+                    
+                    <!-- Billing Status -->
+                    <div>
+                        <label for="billingStatus" class="block text-sm font-medium text-gray-700">Billing Status</label>
+                        <select id="billingStatus" required class="mt-1 p-2 w-full border border-gray-300 rounded-md bg-transparent">
+                            <option value="Paid">Paid</option>
+                            <option value="Verified">Verified</option>
+                            <option value="Pending">Pending</option>
+                        </select>
+                    </div>
+
+                    <!-- Priority -->
+                    <div>
+                        <label for="orderPriority" class="block text-sm font-medium text-gray-700">Priority</label>
+                        <select id="orderPriority" required class="mt-1 p-2 w-full border border-gray-300 rounded-md bg-transparent">
+                            <option value="High">High</option>
+                            <option value="Medium">Medium</option>
+                            <option value="Low">Low</option>
+                        </select>
+                    </div>
+                    
+                    <!-- Product -->
+                    <div>
+                        <label for="orderProduct" class="block text-sm font-medium text-gray-700">Product Type</label>
+                        <select id="orderProduct" required class="mt-1 p-2 w-full border border-gray-300 rounded-md bg-transparent">
+                            <!-- Finished Goods -->
+                            <option value="HR Coil">HR Coil (P1)</option>
+                            <option value="Plate">Plate (P1)</option>
+                            <option value="Rebar">Rebar (P2)</option>
+                            <option value="Wire Rod">Wire Rod (P2)</option>
+                            <!-- Raw Materials (NEW ADDITIONS) -->
+                            <option value="Iron Ore">Iron Ore (P1 Raw)</option>
+                            <option value="Coking Coal">Coking Coal (P1 Raw)</option>
+                            <option value="Limestone">Limestone (P2 Raw)</option>
+                            <option value="Dolomite">Dolomite (P2 Raw)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex justify-end space-x-4 mt-6">
+                    <button type="button" onclick="closeAddOrderModal()" class="px-4 py-2 bg-gray-200 text-gray-700 font-semibold rounded-lg hover:bg-gray-300 transition duration-150">Cancel</button>
+                    <button type="submit" class="px-4 py-2 bg-teal-500 text-white font-semibold rounded-lg hover:bg-teal-600 transition duration-150">Save Order</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <!-- End Add/Edit New Order Modal -->
+
+
+    <script type="module">
+        // Global Constants
+        const RAKE_WAGON_CAPACITY = 60; // Max tonnage per wagon
+        const RAKE_MAX_WAGONS = 59;     // Max wagons per rake in this simulation
+        const BASE_SIDING_CAPACITY = 7080; // Base capacity for one siding (2 full rakes)
+        
+        // NEW GLOBAL STATE: Tracks the currently prioritized plant
+        let operationalContextPlantId = 'P1';
+        // NEW GLOBAL STATE: Tracks the currently selected surplus raw material for filtering
+        let selectedSurplusMaterial = null;
+
+        // --- Core Static Data (Definitions of Plants, Products, etc.) ---
+        const staticPlants = [
+            // Plant Alpha Steel is now Borako Steel Plant (P1)
+            { 
+                id: 'P1', 
+                name: 'Borako Steel Plant (Coastal Stockyard)', 
+                siding_id: 'S1', 
+                products: ['HR Coil', 'Plate'], // Finished Products
+                raw_materials: ['Iron Ore', 'Coking Coal'], // Raw Materials used/stocked
+                loading_capacity: 5000, 
+                loading_cost_factor: 1.2,
+                surplus: [
+                    { name: 'Iron Ore', available: 15000 },
+                    { name: 'Coking Coal', available: 8000 }
+                ],
+                // NEW: Destination Proximity Preference
+                proximity: { near: 'Dest Region 1', far: 'Dest Region 2' }
+            }, 
+            // Plant Beta Alloy is now CMO Steel Plant (P2)
+            { 
+                id: 'P2', 
+                name: 'CMO Steel Plant (Inland Stockyard)', 
+                siding_id: 'S2', 
+                products: ['Rebar', 'Wire Rod'], // Finished Products
+                raw_materials: ['Limestone', 'Dolomite'], // Raw Materials used/stocked
+                loading_capacity: 4500, 
+                loading_cost_factor: 1.0,
+                surplus: [
+                    { name: 'Limestone', available: 12000 },
+                    { name: 'Dolomite', available: 5000 }
+                ],
+                // NEW: Destination Proximity Preference
+                proximity: { near: 'Dest Region 2', far: 'Dest Region 1' }
+            }
+        ];
+
+        // Helper map to relate raw material name back to the plant ID
+        const rawMaterialToPlantMap = {
+            'Iron Ore': 'P1',
+            'Coking Coal': 'P1',
+            'Limestone': 'P2',
+            'Dolomite': 'P2',
+        };
+
+        const staticSidingDefinitions = [
+            { id: 'S1', name: 'Alpha Main Siding', base_capacity: BASE_SIDING_CAPACITY },
+            { id: 'S2', name: 'Beta Export Siding', base_capacity: BASE_SIDING_CAPACITY },
+        ];
+
+        // NEW MOCK DATA ARRAYS
+        const mockCustomers = ['Acme Corp', 'Giga Builders', 'Metro Infrastructure', 'Quantum Steelworks', 'Zenith Logistics'];
+        const mockOriginCities = ['Delhi', 'Mumbai', 'Chennai', 'Kolkata', 'Bangalore'];
+        const mockBillingStatus = ['Paid', 'Pending', 'Verified'];
+        
+        // Dynamic data placeholders
+        let dynamicRakes = [];
+        let generatedOrders = []; // Orders generated by the counter input
+        let userAddedOrders = []; // Orders added via the manual form
+        let dynamicSidings = [];
+        let dynamicPlants = []; // To hold plants with scaled capacity
+        
+        // Array to track selected orders
+        let selectedOrderIds = [];
+
+
+        // --- Initial Plan Data (Raw data for Rake Plan output on load) ---
+        const initialPlan = {
+            finalPlan: [
+                {
+                    rakeId: 'R004',
+                    loadPoint: 'CMO Steel Plant (Inland Stockyard)',
+                    customerName: 'Acme Corp',
+                    requiredDate: '2025-10-10', 
+                    billingStatus: 'Paid',
+                    destination: 'Dest Region 2',
+                    product: 'Rebar',
+                    tonnage: 3300, 
+                    priority: 'Low',
+                    mockTotalCost: 83850,
+                },
+                {
+                    rakeId: 'R002',
+                    loadPoint: 'CMO Steel Plant (Inland Stockyard)',
+                    customerName: 'Giga Builders',
+                    requiredDate: '2025-10-07', 
+                    billingStatus: 'Pending',
+                    destination: 'Dest Region 1',
+                    product: 'Rebar',
+                    tonnage: 2700, 
+                    priority: 'High',
+                    mockTotalCost: 87000,
+                },
+                {
+                    rakeId: 'R003',
+                    loadPoint: 'Borako Steel Plant (Coastal Stockyard)',
+                    customerName: 'Metro Infrastructure',
+                    requiredDate: '2025-10-08', 
+                    billingStatus: 'Verified',
+                    destination: 'Dest Region 2',
+                    product: 'Plate',
+                    tonnage: 3000, 
+                    priority: 'Medium',
+                    mockTotalCost: 105700,
+                },
+                {
+                    rakeId: 'R001',
+                    loadPoint: 'Borako Steel Plant (Coastal Stockyard)',
+                    customerName: 'Acme Corp',
+                    requiredDate: '2025-10-06', 
+                    billingStatus: 'Paid',
+                    destination: 'Dest Region 1',
+                    product: 'HR Coil',
+                    tonnage: 3300, 
+                    priority: 'High',
+                    mockTotalCost: 107350,
+                },
+            ],
+            unassignedOrders: [
+                {
+                    id: 'O004',
+                    customerName: 'Quantum Steelworks',
+                    requiredDate: '2025-10-09', 
+                    billingStatus: 'Pending',
+                    destination: 'Dest Region 2',
+                    product: 'Wire Rod',
+                    tonnage: 2100, 
+                    priority: 'Medium',
+                },
+                {
+                    id: 'O005',
+                    customerName: 'Zenith Logistics',
+                    requiredDate: '2025-10-10', 
+                    billingStatus: 'Paid',
+                    destination: 'Dest Region 2',
+                    product: 'HR Coil',
+                    tonnage: 1500, 
+                    priority: 'Low',
+                }
+            ],
+            log: [
+                'Optimization ran with default inputs (5 rakes, 6 orders).',
+                'The AI selected the lowest cost assignments based on plant cost factor and efficient wagon utilization.',
+                'SUCCESS: Rake R004 assigned Order O006. COST: $83,850. Load: 3,300 MT.',
+                '    - Cost Breakdown: Loading $59,400 (Stockyard Cost), Transport $48,990 (Network/Fixed), Penalty $0 (SLA/Delay), Idle $-24,540 (Negative idle cost means high utilization (minimizes empty movements)).',
+                'SUCCESS: Rake R002 assigned Order O002. COST: $87,000. Load: 2,700 MT.',
+                '    - Cost Breakdown: Loading $40,500 (Stockyard Cost), Transport $48,100 (Network/Fixed), Penalty $10,000 (SLA/Delay), Idle $-11,600 (Idle cost applied for unused capacity.).',
+                'SUCCESS: Rake R003 assigned Order O003. COST: $105,700. Load: 3,000 MT.',
+                '    - Cost Breakdown: Loading $54,000 (Stockyard Cost), Transport $56,700 (Network/Fixed), Penalty $0 (SLA/Delay), Idle $-5,000 (Idle cost applied for unused capacity.).',
+                'SUCCESS: Rake R001 assigned Order O001. COST: $107,350. Load: 3,300 MT.',
+                '    - Cost Breakdown: Loading $59,400 (Stockyard Cost), Transport $58,990 (Network/Fixed), Penalty $10,000 (SLA/Delay), Idle $-21,040 (Negative idle cost means high utilization (minimizes empty movements)).',
+                'INFO: Rake R005 is available but could not be assigned a cost-effective, compatible order given capacity constraints.',
+                'Optimization complete. 4 rakes planned.'
+            ]
+        };
+        // -------------------------------------------------------------
+
+        // Helper function to get the combined list of orders
+        function getCurrentOrders() {
+            // Re-generate only if generatedOrders is empty AND the input order count is > 0
+            const orderCountInput = parseInt(document.getElementById('inputOrderCount').value) || 0;
+            if (generatedOrders.length === 0 && orderCountInput > 0) {
+                 generatedOrders = generateInitialOrders(orderCountInput);
+            }
+            return [...generatedOrders, ...userAddedOrders];
+        }
+
+        // Helper function to find a single order by ID
+        function getOrderById(orderId) {
+            return getCurrentOrders().find(order => order.id === orderId);
+        }
+
+        /**
+         * Converts priority string to a numerical value for comparison.
+         */
+        function getPriorityValue(priority) {
+            switch (priority) {
+                case 'High': return 3;
+                case 'Medium': return 2;
+                case 'Low': return 1;
+                default: return 0;
+            }
+        }
+
+
+        /**
+         * Generates the initial batch of mock orders.
+         */
+        function generateInitialOrders(orderCount) {
+            const orders = [];
+            const priorityCycle = ['High', 'High', 'Medium', 'Medium', 'Low', 'Low']; // Extended cycle for 6 orders
+            
+            // Note: This logic assumes only finished products are generated initially.
+            const plantAssignments = [
+                { id: 'P1', productIndex: 0, products: staticPlants[0].products },
+                { id: 'P2', productIndex: 0, products: staticPlants[1].products }
+            ];
+
+            for (let i = 1; i <= orderCount; i++) {
+                const orderId = 'O' + String(i).padStart(3, '0');
+                const priority = priorityCycle[i % priorityCycle.length];
+                const plantIdx = i % 2; 
+                const plant = plantAssignments[plantIdx];
+                
+                const product = plant.products[plant.productIndex % plant.products.length];
+                plant.productIndex++; 
+
+                // Standardize tonnage for initial mock plan demonstration (simulating efficient loads)
+                let tonnage;
+                if (i === 1) tonnage = 3300; // 55 wagons (HR Coil, P1) - High
+                else if (i === 2) tonnage = 2700; // 45 wagons (Rebar, P2) - High
+                else if (i === 3) tonnage = 3000; // 50 wagons (Plate, P1) - Medium
+                else if (i === 4) tonnage = 2100; // 35 wagons (Wire Rod, P2) - Medium
+                else if (i === 5) tonnage = 1500; // 25 wagons (HR Coil, P1) - Low
+                else if (i === 6) tonnage = 3300; // 55 wagons (Rebar, P2) - Low
+                else tonnage = Math.floor(Math.random() * (3500 - 1000)) + 1000; // Fallback for > 6
+
+                const customerName = mockCustomers[i % mockCustomers.length];
+                const originCity = mockOriginCities[Math.floor(Math.random() * mockOriginCities.length)]; 
+                const billingStatus = mockBillingStatus[i % mockBillingStatus.length];
+                
+                const requiredDate = new Date();
+                requiredDate.setDate(requiredDate.getDate() + (i % 10) + 1); 
+                const formattedDate = requiredDate.toISOString().split('T')[0]; 
+
+                orders.push({
+                    id: orderId,
+                    customerName: customerName,
+                    originCity: originCity,
+                    requiredDate: formattedDate,
+                    billingStatus: billingStatus,
+                    product: product,
+                    tonnage: tonnage,
+                    priority: priority,
+                    plant_id: plant.id,
+                    destination: `Dest Region ${Math.ceil(i/2)}`
+                });
+            }
+            return orders;
+        }
+
+        /**
+         * Generates and scales the mock data based on user inputs.
+         */
+        function generateMockData(rakeCount, orderCount, sidingMultiplier, materialBuffer, wagonCount, rakeMaintenanceFlag) {
+            
+            // 1. Generate Available Rakes
+            dynamicRakes = [];
+            const rakesToFlag = Math.floor(rakeCount * (rakeMaintenanceFlag / 100));
+            
+            for (let i = 1; i <= rakeCount; i++) {
+                const rakeId = 'R' + String(i).padStart(3, '0');
+                const originSiding = i % 2 === 1 ? 'S1' : 'S2'; 
+                const wagons = wagonCount; 
+                // Flag the first N rakes for maintenance based on user input
+                const needs_maintenance = i <= rakesToFlag; 
+
+                dynamicRakes.push({
+                    id: rakeId,
+                    wagons: wagons,
+                    status: 'Available',
+                    origin: originSiding,
+                    needs_maintenance: needs_maintenance 
+                });
+            }
+
+            // 2. Generate Initial Orders
+            generatedOrders = generateInitialOrders(orderCount);
+
+            // 3. Scale Siding Capacities
+            dynamicSidings = staticSidingDefinitions.map(siding => ({
+                ...siding,
+                max_capacity: Math.round(siding.base_capacity * sidingMultiplier)
+            }));
+            
+            // 4. Scale Plant Capacities based on Material Buffer
+            dynamicPlants = staticPlants.map(plant => ({
+                ...plant,
+                // Apply the material buffer to the base loading capacity
+                current_loading_capacity: Math.round(plant.loading_capacity * materialBuffer)
+            }));
+            
+            // Render the list immediately after data is generated
+            renderPendingOrders();
+        }
+
+
+        // --- Cost Model & Optimization Logic ---
+
+        /**
+         * Formats tons to required wagons (rounded up).
+         */
+        function calculateRequiredWagons(tonnage) {
+            return Math.ceil(tonnage / RAKE_WAGON_CAPACITY);
+        }
+        
+        /**
+         * Calculates the mock total logistics cost for a specific Rake-Order assignment.
+         * This simulates the core AI/ML cost-minimizstion function.
+         */
+        function calculateAssignmentCost(rake, order, requiredWagons, plantDefinition, log) { // Added log parameter
+            const actualTonnage = requiredWagons * RAKE_WAGON_CAPACITY;
+            const today = new Date();
+            const dueDate = new Date(order.requiredDate);
+            const daysToDue = (dueDate - today) / (1000 * 60 * 60 * 60); // Change to 60 for smoother simulation
+            
+            // Determine if the product is a raw material
+            const isRawMaterial = Object.keys(rawMaterialToPlantMap).includes(order.product);
+
+            // 1. Loading Cost (Cost-effective stockyard)
+            // Raw materials generally have a lower loading cost factor
+            const baseCostFactor = isRawMaterial ? 0.8 : plantDefinition.loading_cost_factor;
+            const loadingCost = actualTonnage * baseCostFactor * 15; // $15 per MT base
+
+            // 2. Transport & Fixed Operational Cost
+            const baseTransportCost = order.plant_id === 'P1' ? 45000 : 40000;
+            const variableTransportCost = requiredWagons * (isRawMaterial ? 100 : 180); // Lower transport cost for raw bulk
+            const transportCost = baseTransportCost + variableTransportCost;
+
+            // 3. Penalty/Delay Costs (including delay and high priority handling)
+            let penaltyCost = 0;
+            
+            if (daysToDue < 0) {
+                penaltyCost += Math.abs(daysToDue) * 50000; // $50k per day late
+            }
+            if (order.priority === 'High') {
+                penaltyCost += 10000;
+            }
+            
+            // 4. Idle Freight/Unused Capacity Cost (Minimizes Empty Movements)
+            const unusedWagons = rake.wagons - requiredWagons;
+            const idleCost = unusedWagons * 2000; // $2k penalty per idle wagon
+
+            // 5. Proximity Cost Adjustment (Network Optimization)
+            let proximityCostAdjustment = 0;
+            // Get the destination region string (e.g., 'Dest Region 1')
+            const orderDestinationRegion = order.destination.split(' ')[0] + ' ' + order.destination.split(' ')[1]; 
+            
+            if (plantDefinition.proximity.near.includes(orderDestinationRegion)) {
+                // Apply a cost reduction (bonus) for short-haul/ideal routes
+                proximityCostAdjustment = -8000; 
+                log.push(`INFO: Applied $8,000 proximity bonus for routing to ${orderDestinationRegion}.`);
+            } else if (plantDefinition.proximity.far.includes(orderDestinationRegion)) {
+                 // Apply a cost increase (penalty) for long-haul/less ideal routes
+                proximityCostAdjustment = 5000;
+                log.push(`INFO: Applied $5,000 proximity penalty for long routing to ${orderDestinationRegion}.`);
+            }
+
+
+            let totalCost = loadingCost + transportCost + penaltyCost + idleCost + proximityCostAdjustment;
+            
+            // Apply Operational Context Discount
+            if (plantDefinition.id === operationalContextPlantId) {
+                totalCost -= 5000; // Apply a $5k cost discount for the prioritized plant
+                // We don't log this here to avoid spamming the log list with repeated entries
+            }
+
+
+            return { totalCost, loadingCost, transportCost, penaltyCost, idleCost, proximityCostAdjustment, actualTonnage };
+        }
+
+
+        /**
+         * Simulates the AI's core optimization logic using cost minimization.
+         */
+        async function calculateRakePlan() {
+            // Filter out rakes flagged for maintenance
+            const rakeMaintenanceFlag = parseInt(document.getElementById('inputRakeMaintenance').value) || 0;
+            let operationalRakes = dynamicRakes.filter(r => !r.needs_maintenance);
+            let availableRakesCount = dynamicRakes.length;
+            
+            let allPendingOrders = getCurrentOrders(); 
+            
+            // --- READ NEW FILTERS ---
+            const minPriority = document.getElementById('inputMinPriority').value;
+            const targetDestination = document.getElementById('inputDestinationFilter').value.trim();
+            // --- END READ NEW FILTERS ---
+            
+            let remainingOrders = []; 
+            const finalPlan = [];
+            const unassignedOrders = [];
+            const log = [];
+            
+            log.push(`Optimization started with ${availableRakesCount} rakes available. Rake maintenance flag set to ${rakeMaintenanceFlag}%.`);
+            log.push(`RESOURCE CHECK: ${availableRakesCount - operationalRakes.length} rakes were EXCLUDED due to maintenance flag.`);
+            log.push(`OPERATIONAL CONTEXT: Primary focus set to ${staticPlants.find(p => p.id === operationalContextPlantId).name}.`);
+            if (selectedSurplusMaterial) {
+                log.push(`OPERATIONAL CONTEXT: Prioritizing raw material: ${selectedSurplusMaterial}.`);
+            }
+
+
+            // --- DECIDE WHICH ORDERS TO PROCESS ---
+            const isTargetedMode = selectedOrderIds.length > 0;
+            
+            if (isTargetedMode) {
+                // Mode 1: Process only manually selected orders. Ignore input filters.
+                remainingOrders = allPendingOrders
+                    .filter(order => selectedOrderIds.includes(order.id))
+                    .sort((a, b) => getPriorityValue(b.priority) - getPriorityValue(a.priority)); // Sort them by priority for sequential checking
+                
+                log.push(`MODE: Running optimization for ${remainingOrders.length} SPECIFIC orders selected by user.`);
+            } else {
+                // Mode 2: Process orders based on input filters (default behavior).
+                remainingOrders = allPendingOrders
+                    .filter(order => {
+                        const passesPriority = getPriorityValue(order.priority) >= getPriorityValue(minPriority);
+                        const passesDestination = targetDestination === '' || order.destination.toLowerCase().includes(targetDestination.toLowerCase());
+                        return passesPriority && passesDestination;
+                    })
+                    .sort((a, b) => {
+                        // Primary sort: Order by priority (descending)
+                        const priorityDiff = getPriorityValue(b.priority) - getPriorityValue(a.priority);
+                        if (priorityDiff !== 0) return priorityDiff;
+                        // Secondary sort: Minimize days to due (closer due date is higher priority)
+                        return new Date(a.requiredDate) - new Date(b.requiredDate);
+                    });
+                
+                const ordersFilteredOut = allPendingOrders.length - remainingOrders.length;
+                if (ordersFilteredOut > 0) {
+                     log.push(`INFO: ${ordersFilteredOut} orders were initially filtered out by user-defined constraints (Priority/Destination).`);
+                }
+                log.push(`Active Filters: Min Priority = ${minPriority}, Target Destination = ${targetDestination || 'NONE'}.`);
+            }
+            
+            log.push(`Orders being considered by AI: ${remainingOrders.length}`);
+            log.push(`Optimization Goal: Select assignment with MINIMUM TOTAL LOGISTICS COST.`);
+            log.push("AI STRATEGY: Prioritize full utilization (low idle cost) and meeting deadlines (low penalty cost).");
+
+
+            // Mutable capacity trackers
+            const sidingLoad = dynamicSidings.reduce((acc, s) => { acc[s.id] = 0; return acc; }, {});
+            const plantLoad = dynamicPlants.reduce((acc, p) => { acc[p.id] = 0; return acc; }, {}); 
+            
+            
+            for (const rake of operationalRakes) { // Use operationalRakes
+                if (remainingOrders.length === 0) break;
+
+                const rakePlantDefinition = dynamicPlants.find(p => p.siding_id === rake.origin);
+                const rakeSiding = dynamicSidings.find(s => s.id === rake.origin);
+
+                let bestOrderIndex = -1;
+                let bestOrderCost = Infinity; // Start with highest possible cost
+                let bestOrderCosts = {};
+
+                for (let i = 0; i < remainingOrders.length; i++) {
+                    const order = remainingOrders[i];
+                    const requiredWagons = calculateRequiredWagons(order.tonnage);
+                    const plant = dynamicPlants.find(p => p.id === order.plant_id);
+                    
+                    // CRITICAL CHECK: Ensure the order's plant matches the rake's loading plant/siding
+                    // The order product type must either be a finished product OR a raw material that this plant handles.
+                    const isFinishedProduct = plant.products.includes(order.product);
+                    const isRawMaterial = plant.raw_materials ? plant.raw_materials.includes(order.product) : false;
+                    
+                    if (!plant || plant.id !== rakePlantDefinition.id || (!isFinishedProduct && !isRawMaterial)) {
+                        continue;
+                    }
+                    
+                    // Rake capacity constraint
+                    if (requiredWagons > rake.wagons) continue; 
+                    
+                    // --- Calculate Cost & Apply Context Discount (passing log for contextual logging) ---
+                    const costs = calculateAssignmentCost(rake, order, requiredWagons, plant, log);
+                    const tonnageLoad = costs.actualTonnage; // Actual tonnage is rounded up based on wagons
+
+                    // Plant capacity constraint (Material Availability)
+                    if (plantLoad[plant.id] + tonnageLoad > plant.current_loading_capacity) { 
+                        // Log only constraint misses here, not priority/destination filter misses.
+                        log.push(`CONSTRAINT BLOCK: Order ${order.id} skipped for Rake ${rake.id} - Plant ${plant.id} capacity limit exceeded (Current limit: ${plant.current_loading_capacity.toLocaleString()} MT).`);
+                        continue;
+                    }
+                    
+                    // Siding capacity constraint
+                    if (sidingLoad[rakeSiding.id] + tonnageLoad > rakeSiding.max_capacity) {
+                        log.push(`CONSTRAINT BLOCK: Order ${order.id} skipped for Rake ${rake.id} - Siding ${rakeSiding.id} capacity limit exceeded.`);
+                        continue;
+                    }
+
+                    // COST MINIMIZATION LOGIC
+                    if (costs.totalCost < bestOrderCost) {
+                        bestOrderCost = costs.totalCost;
+                        bestOrderIndex = i;
+                        bestOrderCosts = costs; // Store costs for reporting
+                    }
+                }
+
+                if (bestOrderIndex !== -1) {
+                    const assignedOrder = remainingOrders[bestOrderIndex];
+                    
+                    // Apply loads based on best assignment
+                    plantLoad[assignedOrder.plant_id] += bestOrderCosts.actualTonnage;
+                    sidingLoad[rakeSiding.id] += bestOrderCosts.actualTonnage;
+
+                    finalPlan.push({
+                        rakeId: rake.id,
+                        loadPoint: rakePlantDefinition.name,
+                        customerName: assignedOrder.customerName, 
+                        requiredDate: assignedOrder.requiredDate, 
+                        billingStatus: assignedOrder.billingStatus, 
+                        destination: assignedOrder.destination,
+                        product: assignedOrder.product,
+                        tonnage: bestOrderCosts.actualTonnage,
+                        priority: assignedOrder.priority,
+                        mockTotalCost: bestOrderCosts.totalCost, // NEW COST FIELD
+                    });
+
+                    log.push(`SUCCESS: Rake ${rake.id} assigned Order ${assignedOrder.id}. COST: $${bestOrderCosts.totalCost.toLocaleString()}. Load: ${bestOrderCosts.actualTonnage.toLocaleString()} MT.`);
+                    // Detailed cost log including new proximity cost
+                    const idleCostReference = bestOrderCosts.idleCost < 0 ? 'Negative idle cost means high utilization (minimizes empty movements).' : 'Idle cost applied for unused capacity.';
+                    const proximityCost = bestOrderCosts.proximityCostAdjustment.toLocaleString();
+                    log.push(`    - Cost Breakdown: Loading $${bestOrderCosts.loadingCost.toLocaleString()} (Stockyard Cost), Transport $${bestOrderCosts.transportCost.toLocaleString()} (Network/Fixed), Penalty $${bestOrderCosts.penaltyCost.toLocaleString()} (SLA/Delay), Idle $${bestOrderCosts.idleCost.toLocaleString()} (${idleCostReference}).`);
+
+
+                    // Since the optimization prioritizes the best cost match for the current rake, we need to remove that order
+                    // to prevent it from being assigned again.
+                    remainingOrders.splice(bestOrderIndex, 1);
+                    
+                    // NEW LOGIC: If running a TARGETED optimization (user selected orders), only dispatch the single best one.
+                    if (isTargetedMode) {
+                        log.push("INFO: Targeted optimization mode active. Limiting output to the single most cost-effective assignment.");
+                        break; // Exit the loop after the first successful assignment
+                    }
+                    
+                } else {
+                    log.push(`INFO: Rake ${rake.id} is available but could not be assigned a cost-effective, compatible order given capacity constraints.`);
+                }
+            }
+            
+            // Move remaining orders to unassigned list
+            if (remainingOrders.length > 0) {
+                remainingOrders.forEach(order => {
+                    unassignedOrders.push(order);
+                });
+            }
+
+            log.push(`Optimization complete. ${finalPlan.length} rakes planned.`);
+
+            // Clear selections after running the plan
+            selectedOrderIds = [];
+            updateOptimizeButtonText();
+
+            return { finalPlan, unassignedOrders, log };
+        }
+        
+        /**
+         * Renders the material surplus cards for the selected plant.
+         */
+        function renderSurplusMaterials(plantId) {
+            const container = document.getElementById('materialAvailabilityContainer');
+            const plant = staticPlants.find(p => p.id === plantId);
+            container.innerHTML = '';
+
+            if (!plant || !plant.surplus || plant.surplus.length === 0) {
+                container.innerHTML = '<p class="text-sm text-gray-500 p-2">No surplus raw materials listed for this plant.</p>';
+                selectedSurplusMaterial = null;
+                return;
+            }
+
+            plant.surplus.forEach(material => {
+                const isSelected = selectedSurplusMaterial === material.name;
+                const className = isSelected
+                    ? 'bg-teal-600 text-white shadow-md'
+                    : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-300';
+
+                container.innerHTML += `
+                    <button 
+                        class="material-card px-4 py-2 rounded-lg text-sm font-medium transition duration-150 ${className}"
+                        onclick="toggleSurplusMaterial('${material.name}')"
+                        data-material-name="${material.name}"
+                    >
+                        ${material.name} (${(material.available / 1000).toFixed(1)}K MT)
+                    </button>
+                `;
+            });
+            // Update button styles for dark mode compatibility
+            updateThemeSpecificElements();
+        }
+        
+        // NEW FUNCTION: Toggles the selection of a raw material AND updates the pending orders list
+        window.toggleSurplusMaterial = function(materialName) {
+            if (selectedSurplusMaterial === materialName) {
+                selectedSurplusMaterial = null; // Deselect
+            } else {
+                selectedSurplusMaterial = materialName; // Select
+            }
+            
+            // 1. Rerender Material Buttons to update UI state
+            renderSurplusMaterials(operationalContextPlantId);
+            
+            // 2. Rerender Pending Orders List to apply the new filter
+            renderPendingOrders();
+            
+            console.log(`Surplus Material Selection: ${selectedSurplusMaterial || 'None'}. Pending orders filtered.`);
+        }
+        
+        // FUNCTION: Handles Plant Selection UI
+        window.selectPlant = function(plantId) {
+            operationalContextPlantId = plantId;
+            
+            document.getElementById('plant-P1').classList.remove('plant-card-selected', 'bg-blue-50', 'bg-gray-50', 'hover:bg-gray-100');
+            document.getElementById('plant-P2').classList.remove('plant-card-selected', 'bg-blue-50', 'bg-gray-50', 'hover:bg-gray-100');
+            
+            const selectedId = `plant-${plantId}`;
+            const otherId = plantId === 'P1' ? 'plant-P2' : 'plant-P1';
+            
+            document.getElementById(selectedId).classList.add('plant-card-selected', 'bg-blue-50');
+            document.getElementById(otherId).classList.add('bg-gray-50', 'hover:bg-gray-100');
+
+            // Render the materials list for the newly selected plant
+            selectedSurplusMaterial = null; // Clear previous material selection
+            renderSurplusMaterials(plantId);
+            
+            // Rerender Pending Orders to remove any material filter from the old plant context
+            renderPendingOrders();
+            updateThemeSpecificElements();
+        }
+
+        // Function to update the optimize button text
+        window.updateOptimizeButtonText = function() {
+            const button = document.getElementById('optimizeButton');
+            const count = selectedOrderIds.length;
+            if (count > 0) {
+                button.innerHTML = `<svg id="buttonIcon" class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg> Optimize ${count} Selected Orders`;
+            } else {
+                button.innerHTML = `<svg id="buttonIcon" class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg> Generate Optimal Rake Plan (All)`;
+            }
+        }
+        
+        // Function to handle order selection
+        window.toggleOrderSelection = function(orderId) {
+            // Check if the click originated from the edit button
+            if (event && event.target.closest('.edit-order-button')) {
+                // If it came from the edit button, do nothing here (the edit function handles it)
+                return;
+            }
+            
+            const index = selectedOrderIds.indexOf(orderId);
+            const item = document.getElementById(`order-item-${orderId}`);
+            const isDarkMode = document.body.classList.contains('dark-mode');
+
+            if (index > -1) {
+                selectedOrderIds.splice(index, 1); // Deselect
+                item.classList.remove('order-item-selected', 'bg-indigo-100', 'bg-dark-selected');
+                item.classList.add('order-item-unselected', isDarkMode ? 'bg-gray-500' : 'hover:bg-gray-100');
+            } else {
+                selectedOrderIds.push(orderId); // Select
+                item.classList.remove('order-item-unselected', 'hover:bg-gray-100');
+                item.classList.add('order-item-selected', isDarkMode ? 'bg-dark-selected' : 'bg-indigo-100');
+            }
+            updateOptimizeButtonText();
+        }
+
+
+        // --- Order Management Functions (Add/Render UI) ---
+        
+        // Helper to reset the modal form and title to 'Add' mode
+        function resetOrderModal() {
+            document.getElementById('addOrderForm').reset();
+            document.getElementById('orderModalTitle').textContent = 'Add New Customer Order';
+            document.getElementById('editingOrderId').value = ''; // Clear ID
+            
+            // Set default required date to tomorrow
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            document.getElementById('requiredDate').value = tomorrow.toISOString().split('T')[0];
+        }
+
+        window.openOrderModalForAdd = function() {
+            resetOrderModal();
+            document.getElementById('addOrderModal').classList.remove('hidden');
+        }
+
+        window.closeAddOrderModal = function() {
+            document.getElementById('addOrderModal').classList.add('hidden');
+            resetOrderModal();
+        }
+
+        // NEW: Function to open the modal in edit mode
+        window.openEditOrderModal = function(orderId) {
+            const order = getOrderById(orderId);
+            if (!order) return;
+
+            // Set modal title and editing ID
+            document.getElementById('orderModalTitle').textContent = `Edit Order: ${orderId}`;
+            document.getElementById('editingOrderId').value = orderId;
+
+            // Populate fields
+            document.getElementById('customerName').value = order.customerName;
+            document.getElementById('orderTonnage').value = order.tonnage;
+            document.getElementById('orderDestination').value = order.destination;
+            document.getElementById('requiredDate').value = order.requiredDate;
+            document.getElementById('billingStatus').value = order.billingStatus;
+            document.getElementById('orderPriority').value = order.priority;
+            document.getElementById('orderProduct').value = order.product;
+
+            document.getElementById('addOrderModal').classList.remove('hidden');
+        }
+        
+        // NEW: Unified submission handler
+        window.handleOrderFormSubmission = function(event) {
+            event.preventDefault();
+            const form = event.target;
+            const editingId = form.editingOrderId.value;
+
+            const orderData = {
+                customerName: form.customerName.value,
+                tonnage: parseInt(form.orderTonnage.value),
+                destination: form.orderDestination.value,
+                requiredDate: form.requiredDate.value,
+                billingStatus: form.billingStatus.value,
+                priority: form.orderPriority.value,
+                product: form.orderProduct.value
+            };
+            
+            // Determine Plant ID:
+            const product = orderData.product;
+            const finishedProductPlant = staticPlants.find(p => p.products.includes(product));
+            if (finishedProductPlant) {
+                orderData.plant_id = finishedProductPlant.id;
+            } else if (rawMaterialToPlantMap[product]) {
+                orderData.plant_id = rawMaterialToPlantMap[product];
+            } else {
+                orderData.plant_id = 'P1'; 
+            }
+
+            if (editingId) {
+                // --- EDIT MODE ---
+                saveEditedOrder(editingId, orderData);
+            } else {
+                // --- ADD MODE ---
+                saveNewOrder(orderData);
+            }
+            
+            closeAddOrderModal();
+            window.runOptimization(); // Re-optimize after any data change
+        }
+        
+        // Helper for saving a new order
+        function saveNewOrder(orderData) {
+            const newOrderId = 'U' + String(userAddedOrders.length + 1).padStart(3, '0');
+            userAddedOrders.push({
+                ...orderData,
+                id: newOrderId,
+                originCity: "Custom Input",
+            });
+        }
+        
+        // Helper for saving an edited order
+        function saveEditedOrder(orderId, updatedData) {
+            // Find the index in the correct array (generated or user-added)
+            let index = generatedOrders.findIndex(o => o.id === orderId);
+            let targetArray = generatedOrders;
+
+            if (index === -1) {
+                index = userAddedOrders.findIndex(o => o.id === orderId);
+                targetArray = userAddedOrders;
+            }
+
+            if (index !== -1) {
+                targetArray[index] = { ...targetArray[index], ...updatedData };
+            }
+        }
+
+
+        function renderPendingOrders() {
+            const listContainer = document.getElementById('pendingOrdersList');
+            const allOrders = getCurrentOrders();
+            let filteredOrders = allOrders;
+            
+            // APPLY MATERIAL FILTERING LOGIC
+            if (selectedSurplusMaterial) {
+                const targetPlantId = rawMaterialToPlantMap[selectedSurplusMaterial];
+                const targetPlant = staticPlants.find(p => p.id === targetPlantId);
+
+                if (targetPlant) {
+                    // Filter by ALL products/materials handled by the plant associated with the selected raw material
+                    const validProducts = [...targetPlant.products, ...(targetPlant.raw_materials || [])];
+                    filteredOrders = allOrders.filter(order => validProducts.includes(order.product));
+                    document.getElementById('pendingOrdersTitle').textContent = `Pending Orders (${filteredOrders.length}) - FILTERED BY ${selectedSurplusMaterial}`;
+                } else {
+                    document.getElementById('pendingOrdersTitle').textContent = `Pending Orders (${allOrders.length})`;
+                }
+            } else {
+                document.getElementById('pendingOrdersTitle').textContent = `Pending Orders (${allOrders.length})`;
+            }
+
+            listContainer.innerHTML = '';
+            
+            if (filteredOrders.length === 0) {
+                listContainer.innerHTML = '<p class="text-gray-500 text-center py-4">No pending orders available that match the current filters.</p>';
+                return;
+            }
+
+            const isDarkMode = document.body.classList.contains('dark-mode');
+
+            filteredOrders.forEach(order => {
+                const priorityClass = order.priority === 'High' ? 'text-red-600' : order.priority === 'Medium' ? 'text-yellow-600' : 'text-green-600';
+                const source = order.id.startsWith('U') ? '(Custom)' : '(Generated)';
+                
+                const isSelected = selectedOrderIds.includes(order.id);
+                let selectionClass = 'order-item-unselected';
+                if (isSelected) {
+                    selectionClass = 'order-item-selected ' + (isDarkMode ? 'bg-dark-selected' : 'bg-indigo-100');
+                } else {
+                    selectionClass = 'order-item-unselected ' + (isDarkMode ? 'bg-gray-600 hover:bg-gray-500' : 'bg-gray-50 hover:bg-gray-100');
+                }
+
+
+                const item = `
+                    <div 
+                        id="order-item-${order.id}" 
+                        class="border-b border-l-4 p-2 cursor-pointer transition duration-150 last:border-b-0 flex justify-between items-center ${selectionClass}"
+                    >
+                        <!-- Order Details (Clickable for Selection) -->
+                        <div class="flex-grow" onclick="toggleOrderSelection('${order.id}')">
+                            <p class="font-semibold text-gray-800">${order.customerName} - ${order.id} <span class="text-xs text-gray-500">${source}</span></p>
+                            <p class="text-gray-600 ml-2">
+                                <span class="${priorityClass}">${order.priority}</span> | 
+                                ${order.tonnage.toLocaleString()} MT of ${order.product} | 
+                                Due: ${order.requiredDate} | 
+                                Billing: ${order.billingStatus}
+                            </p>
+                        </div>
+                        
+                        <!-- Edit Button (Not part of selection area) -->
+                        <button class="edit-order-button text-gray-500 hover:text-indigo-600 p-1 rounded transition duration-150" 
+                                onclick="openEditOrderModal('${order.id}')"
+                                title="Edit Order ${order.id}">
+                            ✏️
+                        </button>
+                    </div>
+                `;
+                listContainer.innerHTML += item;
+            });
+            // Ensure colors are correct after rendering
+            updateThemeSpecificElements();
+        }
+        
+        // Renders the dedicated Unassigned List
+        function renderUnassignedOrders(unassignedOrders) {
+            const listContainer = document.getElementById('unassignedList');
+            const title = document.getElementById('unassignedOrdersTitle');
+            listContainer.innerHTML = '';
+
+            const unassignedCard = document.getElementById('unassignedOrdersCard');
+
+            if (unassignedOrders.length === 0) {
+                title.textContent = "Unassigned Orders Summary (0)";
+                listContainer.innerHTML = '<p class="text-green-700 text-center py-2">All filtered orders were successfully assigned a rake!</p>';
+                unassignedCard.classList.remove('border-red-500');
+                unassignedCard.classList.add('border-green-500');
+                listContainer.classList.remove('bg-red-50', 'border-red-200');
+                listContainer.classList.add('bg-green-50', 'border-green-200');
+                
+            } else {
+                title.textContent = `Unassigned Orders Summary (${unassignedOrders.length})`;
+                unassignedCard.classList.remove('border-green-500');
+                unassignedCard.classList.add('border-red-500');
+                listContainer.classList.remove('bg-green-50', 'border-green-200');
+                listContainer.classList.add('bg-red-50', 'border-red-200');
+
+                unassignedOrders.forEach(order => {
+                    const priorityColor = order.priority === 'High' ? 'text-red-800' : 'text-yellow-800';
+                    const item = `
+                        <div class="p-2 border-b border-red-200 last:border-b-0">
+                            <p class="font-semibold text-gray-900">${order.customerName} (Order ${order.id})</p>
+                            <p class="text-red-700 ml-2 text-sm">
+                                <span class="${priorityColor} font-bold">${order.priority}</span> | 
+                                ${order.tonnage.toLocaleString()} MT of ${order.product} | 
+                                Due: ${order.requiredDate}
+                            </p>
+                        </div>
+                    `;
+                    listContainer.innerHTML += item;
+                });
+            }
+            updateThemeSpecificElements(); // Apply theme colours
+        }
+
+
+        // --- DOM Manipulation & Event Handling (Run/Update) ---
+
+        function updateUI(plan) {
+            const body = document.getElementById('rakePlanBody');
+            const logList = document.getElementById('logList');
+            
+            body.innerHTML = ''; 
+            logList.innerHTML = ''; 
+            
+            // If this is a run optimization result, regenerate generatedOrders but keep userAddedOrders.
+            if (!plan.isInitialLoad) {
+                // Read current inputs for regeneration
+                const initialRakes = parseInt(document.getElementById('inputRakeCount').value);
+                const initialOrders = parseInt(document.getElementById('inputOrderCount').value);
+                const initialWagons = parseInt(document.getElementById('inputWagonCount').value);
+                const initialMultiplier = parseFloat(document.getElementById('inputSidingMultiplier').value);
+                const initialMaterialBuffer = parseFloat(document.getElementById('inputMaterialBuffer').value);
+                const rakeMaintenanceFlag = parseInt(document.getElementById('inputRakeMaintenance').value);
+                
+                // Regenerate default mocks. userAddedOrders is intentionally NOT cleared here.
+                generateMockData(initialRakes, initialOrders, initialMultiplier, initialMaterialBuffer, initialWagons, rakeMaintenanceFlag);
+            }
+
+
+            if (plan.finalPlan.length === 0) {
+                body.innerHTML = `<tr><td colspan="8" class="px-6 py-4 text-center text-gray-500">No optimal rake plans could be generated given the current constraints.</td></tr>`;
+            } else {
+                plan.finalPlan.sort((a, b) => a.mockTotalCost - b.mockTotalCost).forEach((item, index) => { // Added index here
+                    const priorityColor = item.priority === 'High' ? 'bg-red-100 text-red-800' :
+                                          item.priority === 'Medium' ? 'bg-yellow-100 text-yellow-800' :
+                                          'bg-green-100 text-green-800';
+                                          
+                    const rakeIdDisplay = item.rakeId.startsWith('R') ? item.rakeId : item.rakeId.substring(0, 4) + '...';
+                    const sequenceNumber = index + 1; // 1, 2, 3...
+                    
+                    const row = `
+                        <tr class="hover:bg-gray-50 transition duration-150">
+                            <td class="px-4 py-4 whitespace-nowrap text-sm font-extrabold text-indigo-900">${sequenceNumber}</td>
+                            <td class="px-4 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${rakeIdDisplay}</td>
+                            <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-700">${item.loadPoint}</td>
+                            
+                            <td class="px-4 py-4 whitespace-nowrap text-sm font-semibold text-indigo-700">${item.customerName}</td>
+                            <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-700">${item.requiredDate}</td>
+
+                            <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-700">
+                                <span class="font-medium">${item.product}</span><br>
+                                <span class="text-xs text-gray-500">${item.tonnage.toLocaleString()} MT</span>
+                            </td>
+                            <td class="px-4 py-4 whitespace-nowrap text-sm">
+                                <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${priorityColor}">
+                                    ${item.priority}
+                                </span>
+                            </td>
+                            <td class="px-4 py-4 whitespace-nowrap text-sm text-right font-extrabold text-indigo-800">
+                                $${Math.round(item.mockTotalCost).toLocaleString()}
+                            </td>
+                        </tr>
+                    `;
+                    body.innerHTML += row;
+                });
+            }
+
+            // Render Unassigned Orders in the dedicated card
+            renderUnassignedOrders(plan.unassignedOrders);
+
+            // Display Logs (only success, info, and constraint blocks)
+            plan.log.forEach(entry => {
+                const color = entry.startsWith('SUCCESS') ? 'text-green-600' : entry.startsWith('CONSTRAINT BLOCK') ? 'text-yellow-600' : entry.startsWith('    - Cost Breakdown') ? 'text-blue-500 text-xs' : 'text-gray-700';
+                logList.innerHTML += `<li class="${color}">${entry}</li>`;
+            });
+
+            document.getElementById('logPanel').classList.remove('hidden');
+            updateThemeSpecificElements(); // Apply theme colours to new content
+        }
+
+        window.runOptimization = async function() {
+            const button = document.getElementById('optimizeButton');
+            const statusMessage = document.getElementById('statusMessage');
+
+            // 1. Read User Inputs
+            const rakeCount = parseInt(document.getElementById('inputRakeCount').value) || 1;
+            const orderCount = parseInt(document.getElementById('inputOrderCount').value) || 1;
+            const wagonCount = parseInt(document.getElementById('inputWagonCount').value) || RAKE_MAX_WAGONS; 
+            const sidingMultiplier = parseFloat(document.getElementById('inputSidingMultiplier').value) || 1.0;
+            const materialBuffer = parseFloat(document.getElementById('inputMaterialBuffer').value) || 1.0; 
+            const rakeMaintenanceFlag = parseInt(document.getElementById('inputRakeMaintenance').value) || 0; 
+
+            // 2. Regenerate base data (keeping user-added data)
+            generateMockData(rakeCount, orderCount, sidingMultiplier, materialBuffer, wagonCount, rakeMaintenanceFlag); 
+            
+            button.disabled = true;
+            button.classList.add('opacity-50');
+            button.innerHTML = '<svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Running AI Optimization...';
+            statusMessage.textContent = 'Contacting optimization API and processing constraints (Minimizing Cost)...';
+            statusMessage.classList.remove('hidden', 'text-red-500', 'text-green-600');
+            statusMessage.classList.add('text-indigo-600');
+
+            await new Promise(resolve => setTimeout(resolve, 1500));
+
+            try {
+                const result = await calculateRakePlan();
+                result.isInitialLoad = false; 
+                updateUI(result);
+
+                statusMessage.textContent = 'Optimization complete! Cost-minimized plan generated.';
+                statusMessage.classList.remove('text-indigo-600');
+                statusMessage.classList.add('text-green-600');
+
+            } catch (error) {
+                console.error("Optimization Error:", error);
+                statusMessage.textContent = 'Error during optimization: Check console for details.';
+                statusMessage.classList.remove('text-indigo-600');
+                statusMessage.classList.add('text-red-500');
+            } finally {
+                button.disabled = false;
+                button.classList.remove('opacity-50');
+                // The button text is updated by calculateRakePlan, but we ensure it's correct here too if an error occurred.
+                updateOptimizeButtonText();
+            }
+        }
+        
+        // --- Theme Management ---
+        
+        window.toggleTheme = function() {
+            const isDarkMode = document.body.classList.toggle('dark-mode');
+            localStorage.setItem('theme', isDarkMode ? 'dark' : 'light');
+            updateThemeIcons(isDarkMode);
+            updateThemeSpecificElements();
+            renderPendingOrders(); // Rerender to apply selection colors correctly
+        }
+
+        function initializeTheme() {
+            const savedTheme = localStorage.getItem('theme');
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            
+            let isDarkMode = false;
+            if (savedTheme === 'dark') {
+                isDarkMode = true;
+            } else if (savedTheme === 'light') {
+                isDarkMode = false;
+            } else if (prefersDark) {
+                isDarkMode = true;
+            }
+
+            if (isDarkMode) {
+                document.body.classList.add('dark-mode');
+            } else {
+                document.body.classList.remove('dark-mode');
+            }
+            updateThemeIcons(isDarkMode);
+            updateThemeSpecificElements();
+        }
+
+        function updateThemeIcons(isDarkMode) {
+            document.getElementById('sunIcon').classList.toggle('hidden', !isDarkMode);
+            document.getElementById('moonIcon').classList.toggle('hidden', isDarkMode);
+        }
+
+        function updateThemeSpecificElements() {
+            const isDarkMode = document.body.classList.contains('dark-mode');
+            
+            // 1. Update text/background in input fields (they need to respond to dark mode)
+            document.querySelectorAll('input[type="number"], input[type="text"], input[type="date"], select').forEach(el => {
+                if (isDarkMode) {
+                    el.classList.add('dark:bg-gray-800', 'dark:border-gray-600', 'dark:text-white');
+                    el.classList.remove('bg-transparent');
+                } else {
+                    el.classList.remove('dark:bg-gray-800', 'dark:border-gray-600', 'dark:text-white');
+                    el.classList.add('bg-transparent');
+                }
+            });
+            
+            // 2. Update table backgrounds manually
+            document.getElementById('rakePlanBody').classList.toggle('bg-white', !isDarkMode);
+            document.getElementById('rakePlanBody').classList.toggle('dark:bg-gray-800', isDarkMode);
+        }
+        
+        // --- Header Status Functions ---
+        function updateLiveTime() {
+            // Updated to reflect real, ongoing time using the browser's date object
+            const now = new Date();
+            
+            const options = { 
+                hour: '2-digit', 
+                minute: '2-digit', 
+                second: '2-digit', 
+                hour12: true 
+            };
+            const timeString = now.toLocaleTimeString('en-US', options);
+            const dateString = now.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+
+            document.getElementById('liveTime').textContent = `${dateString} | ${timeString}`;
+        }
+        
+        function initializeHeaderStatus() {
+            // Initial run and set interval for live clock
+            updateLiveTime();
+            setInterval(updateLiveTime, 1000);
+        }
+        // --- End Header Status Functions ---
+
+        
+        // --- Initialization ---
+        function initializeDashboard() {
+            initializeTheme(); // Set the theme first
+            
+            // Set initial state for dynamic data (based on input default values)
+            const initialRakes = parseInt(document.getElementById('inputRakeCount').value);
+            const initialOrders = parseInt(document.getElementById('inputOrderCount').value);
+            const initialWagons = parseInt(document.getElementById('inputWagonCount').value); 
+            const initialMultiplier = parseFloat(document.getElementById('inputSidingMultiplier').value);
+            const initialMaterialBuffer = parseFloat(document.getElementById('inputMaterialBuffer').value); 
+            const rakeMaintenanceFlag = parseInt(document.getElementById('inputRakeMaintenance').value); 
+            
+            // 1. Generate default orders list for the left panel
+            generateMockData(initialRakes, initialOrders, initialMultiplier, initialMaterialBuffer, initialWagons, rakeMaintenanceFlag); 
+            
+            // 2. Load the initial plan (raw data) into the right panel table
+            initialPlan.isInitialLoad = true;
+            updateUI(initialPlan);
+            
+            // 3. Set initial button text
+            updateOptimizeButtonText();
+            
+            // 4. Initialize surplus material display based on default P1 selection
+            renderSurplusMaterials(operationalContextPlantId);
+            
+            // 5. Initialize Header Status (Time, Location, etc.)
+            initializeHeaderStatus();
+        }
+
+        window.onload = initializeDashboard;
+
+    </script>
+</body>
+</html>
